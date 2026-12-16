@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Duelo en Casa — V1</title>
+<title>Duelo en Casa — V2</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#07090f}
@@ -100,6 +100,13 @@ button:active{transform:scale(.94)}
 .optBtn.on{border-color:#4ade80;color:#bbf7d0}
 .playBtn{margin-top:22px;background:linear-gradient(180deg,#ff7b3a,#e83a0c);border:3px solid #ffd23e88;border-radius:20px;padding:18px 46px;font-size:23px;letter-spacing:.05em;box-shadow:0 14px 34px #000a}
 #endScreen{display:none}
+/* ---------- V2: giroscopio protagonista ---------- */
+#aimMode{position:absolute;left:50%;transform:translateX(-50%);top:calc(104px + env(safe-area-inset-top));z-index:11;background:#000000a8;border:1px solid #ffffff44;border-radius:99px;padding:7px 14px;font-size:13px;font-weight:800;letter-spacing:.06em;pointer-events:none;white-space:nowrap}
+#playGyroBtn{margin-top:20px;background:linear-gradient(180deg,#ffb03a,#f4481e);border:3px solid #ffd23e;border-radius:22px;padding:20px 34px;font-size:22px;letter-spacing:.03em;line-height:1.3;box-shadow:0 14px 34px #000a}
+#playBtn{margin-top:14px;background:#ffffff14;border:2px solid #ffffff44;padding:13px 30px;font-size:17px;box-shadow:none}
+.secLbl{font-size:12px;letter-spacing:.18em;color:#ffb03a;font-weight:800;margin-top:18px}
+#gyroMsg{display:none;max-width:430px;margin-top:16px;background:#7f1d1d;border:1px solid #fca5a5;color:#fee2e2;border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.45}
+#calibBtn{min-width:92px}
 #finalScore{font-size:21px;color:#ffd23e;font-weight:800;margin:6px 0 2px}
 .hidden{display:none!important}
 </style>
@@ -162,11 +169,13 @@ button:active{transform:scale(.94)}
     <div class="card"><b class="whoE">RIVAL</b><div class="bar"><i id="enemyBarTopFill" style="background:linear-gradient(90deg,#f43f5e,#fb7185)"></i></div><div class="pips" id="enPips"><span></span><span></span><span></span></div></div>
   </div>
   <button id="camMini">📷 Cámara</button>
+  <div id="aimMode">👆 Arrastre</div>
   <div id="banner"></div>
   <div id="vignette"></div>
   <div id="flashRed"></div>
   <div class="controls">
     <button class="ctlBtn" id="reloadBtn">↻ RECARGA<small id="ammoTxt">12 / 12</small></button>
+    <button class="ctlBtn" id="calibBtn">🎯 CENTRAR<small>MIRA</small></button>
     <button id="shootBtn">DISPARO</button>
   </div>
 
@@ -174,9 +183,10 @@ button:active{transform:scale(.94)}
   <div class="screen" id="startScreen">
     <div class="tagline">FPS · EN TU PROPIA CASA</div>
     <h1>DUELO EN CASA</h1>
-    <p>Tu casa es el campo de batalla. Activa la cámara, apunta moviendo el teléfono o arrastrando el dedo y gana el duelo: <b>el mejor de 5 rondas</b>.</p>
+    <p>Tu casa es el campo de batalla. Activa la cámara, <b>apunta moviendo el teléfono</b> (giroscopio) y gana el duelo: <b>el mejor de 5 rondas</b>. Al empezar cada ronda la mira arranca centrada según cómo tengas el teléfono.</p>
     <div class="inst">
-      🎯 Apunta con el teléfono o arrastrando el dedo<br>
+      🧭 Apunta inclinando y girando el teléfono<br>
+      🎯 ¿La mira se desvió? Toca «Centrar mira» y se recalibra al instante<br>
       🔫 Botón grande para disparar · ↻ para recargar (12 balas)<br>
       🧠 El rival se mueve, se agacha y te devuelve el fuego<br>
       ⏱️ Cada ronda dura 60 segundos: si se acaba el tiempo, gana quien tenga más vida
@@ -186,11 +196,18 @@ button:active{transform:scale(.94)}
       <button class="diffBtn sel" data-diff="normal">Normal</button>
       <button class="diffBtn" data-diff="dificil">Difícil</button>
     </div>
+    <div class="secLbl">SENSIBILIDAD DEL MOVIMIENTO</div>
+    <div class="diffRow" style="margin-top:10px">
+      <button class="diffBtn sensBtn" data-sens="0.7">Suave</button>
+      <button class="diffBtn sensBtn sel" data-sens="1">Normal</button>
+      <button class="diffBtn sensBtn" data-sens="1.4">Rápido</button>
+    </div>
     <div class="optRow">
       <button class="optBtn" id="camBtn">📷 Activar cámara</button>
-      <button class="optBtn" id="gyroBtn">🧭 Apuntar moviendo el teléfono</button>
     </div>
-    <button class="playBtn" id="playBtn">▶ JUGAR</button>
+    <button id="playGyroBtn">🧭 JUGAR MOVIENDO<br>EL TELÉFONO</button>
+    <button class="playBtn" id="playBtn">▶ Jugar arrastrando el dedo</button>
+    <div id="gyroMsg"></div>
     <p style="font-size:13px;color:#b9b2a4">Sin cámara también se juega: fondo oscuro de respaldo.</p>
   </div>
 
@@ -212,7 +229,8 @@ var stage=$('stage'),world=$('world'),cam=$('cam'),enemy=$('enemy'),enemyInner=$
     myBarFill=$('myBarFill'),enemyBarFill=$('enemyBarFill'),enemyBarTopFill=$('enemyBarTopFill'),
     timerEl=$('timer'),roundLbl=$('roundLbl'),banner=$('banner'),ammoTxt=$('ammoTxt'),
     reloadBtn=$('reloadBtn'),shootBtn=$('shootBtn'),gunView=$('gunView'),gunFlash=$('gunFlash'),
-    vignette=$('vignette'),flashRed=$('flashRed'),startScreen=$('startScreen'),endScreen=$('endScreen');
+    vignette=$('vignette'),flashRed=$('flashRed'),startScreen=$('startScreen'),endScreen=$('endScreen'),
+    aimModeEl=$('aimMode'),gyroMsg=$('gyroMsg');
 
 /* ================= CONFIGURACIÓN ================= */
 var DIFF={
@@ -227,8 +245,11 @@ var diff='normal', cfg=DIFF.normal;
 var state='menu'; // menu | playing | roundEnd | matchEnd
 var myHP=100, enHP=100, ammo=MAG, reloading=false, reloadEnd=0;
 var myWins=0, enWins=0, roundNum=1, timeLeft=ROUND_SECS, lastTick=0;
-var aimX=0, aimY=0; // desplazamiento de la mira respecto al centro (px)
-var gyroOn=false, gyroBase=null;
+var aimX=0, aimY=0; // desplazamiento de la mira respecto al centro (px, suavizado)
+var aimTX=0, aimTY=0; // destino de la mira: el suavizado la acerca cada fotograma
+var aimMode='drag'; // 'gyro' | 'drag'
+var sens=1.0; // sensibilidad del giroscopio: 0.7 suave · 1.0 normal · 1.4 rápido
+var gyroOn=false, gyroBase=null, gyroCur=null, needCalib=false;
 var lastShot=0;
 var enX=0.5, enTargetX=0.5, enSpeed=0, enCrouch=false, enNextMove=0, enNextShot=0, enBurstLeft=0, enBurstNext=0;
 var camOn=false;
@@ -470,6 +491,9 @@ function startRound(){
   timeLeft=ROUND_SECS; lastTick=performance.now();
   enX=rand(0.3,0.7); enTargetX=enX; enCrouch=false;
   enemy.classList.remove('crouch');
+  // La mira arranca centrada y el giroscopio se recalibra con la postura actual
+  aimX=0; aimY=0; aimTX=0; aimTY=0; applyCross();
+  if(gyroOn){ needCalib=true; gyroBase=null; }
   var now=performance.now();
   enNextMove=now+600; enNextShot=now+rand(1200,1900); enBurstLeft=0;
   placeEnemy(); render();
@@ -506,6 +530,12 @@ function endMatch(){
 /* ================= BUCLE PRINCIPAL ================= */
 function loop(now){
   requestAnimationFrame(loop);
+  // Suavizado de la mira: se acerca a su destino con interpolación (sin temblores)
+  aimX += (aimTX-aimX)*0.30;
+  aimY += (aimTY-aimY)*0.30;
+  if(Math.abs(aimTX-aimX)<0.05) aimX=aimTX;
+  if(Math.abs(aimTY-aimY)<0.05) aimY=aimTY;
+  applyCross();
   if(state!=='playing') return;
   var dt=(now-lastTick)/1000; lastTick=now;
   if(dt>0 && dt<1){
@@ -530,34 +560,66 @@ stage.addEventListener('pointerdown',function(e){
   audio();
   if(e.target.closest('button')||e.target.closest('.screen')) return;
   dragging=true; lastPX=e.clientX; lastPY=e.clientY;
+  // Si estaba apuntando con el movimiento, al arrastrar pasa a modo arrastre
+  if(aimMode==='gyro'){
+    aimMode='drag'; aimTX=aimX; aimTY=aimY; updateAimMode();
+  }
 });
 window.addEventListener('pointermove',function(e){
   if(!dragging) return;
-  aimX=clamp(aimX+(e.clientX-lastPX)*1.6,-stage.clientWidth*0.46,stage.clientWidth*0.46);
-  aimY=clamp(aimY+(e.clientY-lastPY)*1.6,-stage.clientHeight*0.42,stage.clientHeight*0.42);
+  aimTX=clamp(aimTX+(e.clientX-lastPX)*1.6,-stage.clientWidth*0.46,stage.clientWidth*0.46);
+  aimTY=clamp(aimTY+(e.clientY-lastPY)*1.6,-stage.clientHeight*0.42,stage.clientHeight*0.42);
   lastPX=e.clientX; lastPY=e.clientY;
-  applyCross();
 });
 window.addEventListener('pointerup',function(){ dragging=false; });
 window.addEventListener('pointercancel',function(){ dragging=false; });
-// Giroscopio
-function onOrient(e){
-  if(e.gamma===null||e.gamma===undefined) return;
-  if(!gyroBase){ gyroBase={g:e.gamma,b:e.beta}; return; }
-  var dx=clamp(e.gamma-gyroBase.g,-26,26), dy=clamp((e.beta-gyroBase.b),-20,20);
-  aimX=dx*9; aimY=dy*9;
-  applyCross();
+// Giroscopio: apuntado RELATIVO con calibración, zona muerta y sensibilidad
+var GYRO_PX=11, GYRO_DEAD=0.8; // píxeles por grado · zona muerta en grados
+function gyroDead(v){
+  if(Math.abs(v)<GYRO_DEAD) return 0;
+  return v-(v>0?GYRO_DEAD:-GYRO_DEAD);
 }
-function enableGyro(){
-  gyroBase=null;
-  if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+function onOrient(e){
+  if(e.gamma===null||e.gamma===undefined||e.beta===null||e.beta===undefined) return;
+  gyroCur={g:e.gamma,b:e.beta};
+  // Calibración: la primera lectura tras pedirla fija el centro
+  if(needCalib||!gyroBase){ gyroBase={g:e.gamma,b:e.beta}; needCalib=false; }
+  if(aimMode!=='gyro') return;
+  var dx=gyroDead(clamp(e.gamma-gyroBase.g,-32,32));
+  var dy=gyroDead(clamp(e.beta-gyroBase.b,-26,26));
+  aimTX=clamp(dx*GYRO_PX*sens,-stage.clientWidth*0.46,stage.clientWidth*0.46);
+  aimTY=clamp(dy*GYRO_PX*sens,-stage.clientHeight*0.42,stage.clientHeight*0.42);
+}
+function updateAimMode(){
+  aimModeEl.textContent = aimMode==='gyro' ? '🧭 Movimiento' : '👆 Arrastre';
+}
+function gyroFail(msg){
+  gyroOn=false; aimMode='drag'; updateAimMode();
+  gyroMsg.textContent=msg;
+  gyroMsg.style.display='block';
+}
+function activateGyro(){
+  if(!gyroOn){ window.addEventListener('deviceorientation',onOrient); gyroOn=true; }
+  aimMode='gyro'; needCalib=true; gyroBase=null;
+  updateAimMode();
+}
+function startWithGyro(){
+  audio();
+  gyroMsg.style.display='none';
+  if(typeof DeviceOrientationEvent==='undefined'){
+    gyroFail('Este navegador no dejó usar el movimiento; apuntas arrastrando el dedo.');
+    return;
+  }
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
     DeviceOrientationEvent.requestPermission().then(function(res){
-      if(res==='granted'){ window.addEventListener('deviceorientation',onOrient); gyroOn=true; $('gyroBtn').classList.add('on'); $('gyroBtn').textContent='🧭 Movimiento activado'; }
-      else { showBanner('<small>Sin permiso de movimiento: apunta arrastrando el dedo</small>',1600); }
-    }).catch(function(){});
+      if(res==='granted'){ activateGyro(); startMatch(); }
+      else { gyroFail('No diste permiso de movimiento. No pasa nada: puedes jugar arrastrando el dedo con el botón de abajo.'); }
+    }).catch(function(){
+      gyroFail('Este navegador no dejó usar el movimiento; apuntas arrastrando el dedo.');
+    });
   } else {
-    window.addEventListener('deviceorientation',onOrient);
-    gyroOn=true; $('gyroBtn').classList.add('on'); $('gyroBtn').textContent='🧭 Movimiento activado';
+    activateGyro();
+    startMatch();
   }
 }
 // Evitar zoom/scroll con gestos
@@ -568,11 +630,18 @@ document.addEventListener('dblclick',function(e){ e.preventDefault(); });
 /* ================= BOTONES ================= */
 shootBtn.addEventListener('pointerdown',function(e){ e.preventDefault(); audio(); playerShoot(); });
 reloadBtn.addEventListener('click',function(){ audio(); startReload(); });
-document.querySelectorAll('.diffBtn').forEach(function(b){
+document.querySelectorAll('.diffBtn[data-diff]').forEach(function(b){
   b.addEventListener('click',function(){
-    document.querySelectorAll('.diffBtn').forEach(function(x){ x.classList.remove('sel'); });
+    document.querySelectorAll('.diffBtn[data-diff]').forEach(function(x){ x.classList.remove('sel'); });
     b.classList.add('sel');
     diff=b.getAttribute('data-diff'); cfg=DIFF[diff];
+  });
+});
+document.querySelectorAll('.sensBtn').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('.sensBtn').forEach(function(x){ x.classList.remove('sel'); });
+    b.classList.add('sel');
+    sens=parseFloat(b.getAttribute('data-sens'))||1.0;
   });
 });
 function toggleCam(btn){
@@ -598,12 +667,20 @@ function toggleCam(btn){
 }
 $('camBtn').addEventListener('click',function(){ toggleCam($('camBtn')); });
 $('camMini').addEventListener('click',function(){ toggleCam($('camBtn')); });
-$('gyroBtn').addEventListener('click',function(){ audio(); enableGyro(); });
-$('playBtn').addEventListener('click',function(){ audio(); S.roundStart(); startMatch(); });
+$('playGyroBtn').addEventListener('click',function(){ startWithGyro(); });
+$('playBtn').addEventListener('click',function(){ audio(); aimMode='drag'; updateAimMode(); S.roundStart(); startMatch(); });
 $('againBtn').addEventListener('click',function(){ audio(); startMatch(); });
-
-// Recalibrar el centro del giroscopio al tocar dos veces la mira
-cross.addEventListener('dblclick',function(){ gyroBase=null; });
+$('calibBtn').addEventListener('click',function(){
+  audio();
+  if(gyroOn){
+    aimMode='gyro'; updateAimMode();
+    // Recalibra con la postura de este instante: ese pasa a ser el centro
+    if(gyroCur){ gyroBase={g:gyroCur.g,b:gyroCur.b}; needCalib=false; }
+    else { needCalib=true; gyroBase=null; }
+  }
+  aimTX=0; aimTY=0;
+  showBanner('<small>🎯 Mira centrada</small>',700);
+});
 
 applyCross(); placeEnemy(); render();
 })();
